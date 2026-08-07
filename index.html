@@ -331,6 +331,10 @@ header,main,footer{position:relative;z-index:2}
   .nav-links a{padding:13px;border-radius:10px}
 }
 @media(max-width:900px){
+  /* backdrop-filter is costly on phones — use flat translucency instead */
+  .card,.demo,.gcard,.cbadge,.glass,.tabcard,.site-header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .card,.demo,.gcard,.tabcard{background:rgba(255,255,255,.86)}
+  .site-header{background:rgba(246,247,249,.97)}
   .book{transform:none!important;transform-style:flat}
   .book:hover{transform:translateY(-4px)!important}
   .book::after{display:none}
@@ -807,7 +811,8 @@ function openDoc(kind,i){
     var data = {title:d.title, meta:d.meta, authors:d.authors, abs:d.abs, doi:d.doi,
                 takeaway: kind==='pat' ? d.abs : d.takeaway, img:d.img, isPatent:(kind==='pat')};
     var sheets=sheetHTML(data,isM);
-    document.getElementById('dLeft').innerHTML = d.img || '';
+    /* mobile: the left pane is hidden, so never inject that copy of the image */
+    document.getElementById('dLeft').innerHTML = isM ? '' : (d.img || '');
     var S=document.getElementById('dSheets');
     S.innerHTML=sheets.join('');
     S.querySelectorAll('.sheet').forEach(function(s,idx){ s.classList.toggle('on', idx===0); });
@@ -853,6 +858,14 @@ function turnTo(n){
 function closeDoc(){
   document.getElementById('doc').classList.remove('on');
   document.body.style.overflow='';
+  /* release the large page images so the phone can reclaim the memory */
+  setTimeout(function(){
+    try{
+      var L=document.getElementById('dLeft'); if(L) L.innerHTML='';
+      var S=document.getElementById('dSheets'); if(S) S.innerHTML='';
+      var Dt=document.getElementById('dDots'); if(Dt) Dt.innerHTML='';
+    }catch(e){}
+  },400);
   return false;
 }
 document.getElementById('doc').addEventListener('click',function(e){ if(e.target===this) closeDoc(); });
@@ -939,7 +952,12 @@ window.addEventListener('scroll',function(){
 /* ---------- falling nanotubes ---------- */
 (function(){
   if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var c=document.getElementById('cnt'); if(!c) return;
+  /* phones: the falling tubes are decorative and cost main-thread time we need for taps */
+  var small = (window.matchMedia && window.matchMedia('(max-width:900px)').matches)
+           || (window.matchMedia && window.matchMedia('(hover:none)').matches);
+  var c=document.getElementById('cnt');
+  if(small){ if(c) c.style.display='none'; return; }
+  if(!c) return;
   var ctx=c.getContext&&c.getContext('2d'); if(!ctx) return; var W=0,H=0,dpr=Math.min(devicePixelRatio||1,2), tubes=[], raf=null;
   var mx=-9999,my=-9999, perc=0,target=0;
   function size(){ W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;
@@ -1022,6 +1040,7 @@ window.addEventListener('scroll',function(){
 (function(){
   var a=document.getElementById('ambient'); if(!a) return;
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(window.matchMedia('(hover:none)').matches) return;   /* no pointer parallax on touch */
   var ax=0,ay=0,tx=0,ty=0;
   addEventListener('pointermove',function(e){ tx=(e.clientX/innerWidth-.5)*30; ty=(e.clientY/innerHeight-.5)*24; },{passive:true});
   (function loop(){ var dx=tx-ax,dy=ty-ay;
@@ -1047,6 +1066,7 @@ window.addEventListener('scroll',function(){
 /* ---------- water-drop splash on click ---------- */
 (function(){
   if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(window.matchMedia&&window.matchMedia('(hover:none)').matches) return;   /* touch: skip */
   var layer=document.getElementById('splash'); if(!layer) return;
   function mk(cls,x,y,size,delay,life){
     var el=document.createElement('span'); el.className=cls;
